@@ -1,9 +1,10 @@
-"""Day 4: StudyBuddy chains."""
+"""StudyBuddy chains (Day 4 and Day 5)."""
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnablePassthrough
 
 from studybuddy.llm import get_llm
+from studybuddy.schemas import FlashcardSet, Quiz
 
 model = get_llm(temperature=0)
 parser = StrOutputParser()
@@ -38,6 +39,29 @@ study_chain = (
     RunnablePassthrough.assign(explanation=explain_chain)
     .assign(revision_points=revise_prompt | model | parser)
 )
+
+# Day 5: structured output
+flashcard_prompt = ChatPromptTemplate.from_messages([
+    ("system", "You are StudyBuddy, an accurate tutor. Use only facts you are sure of."),
+    ("human", "Make exactly 5 flashcards. Topic: {topic}"),
+])
+
+quiz_prompt = ChatPromptTemplate.from_messages([
+    ("system", "You are StudyBuddy, an accurate tutor. Use only facts you are sure of."),
+    ("human",
+     "Make exactly 3 multiple-choice questions, each with 4 different options "
+     "and one correct answer. correct_index starts at 0. Topic: {topic}"),
+])
+
+
+def make_flashcards(topic: str) -> FlashcardSet:
+    chain = flashcard_prompt | model.with_structured_output(FlashcardSet, method="json_schema")
+    return chain.invoke({"topic": topic})
+
+
+def make_quiz(topic: str) -> Quiz:
+    chain = quiz_prompt | model.with_structured_output(Quiz, method="json_schema")
+    return chain.invoke({"topic": topic})
 
 
 if __name__ == "__main__":
