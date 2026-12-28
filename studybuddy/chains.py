@@ -1,4 +1,4 @@
-"""StudyBuddy chains (Day 4 and Day 5)."""
+﻿"""StudyBuddy chains (Day 4 and Day 5)."""
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnablePassthrough
@@ -73,3 +73,35 @@ if __name__ == "__main__":
         print(result["explanation"])
         print("\nRevision points:")
         print(result["revision_points"])
+
+# Day 8: summarisation
+from langchain_core.runnables import RunnableLambda
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+summary_step = (ChatPromptTemplate.from_template(
+    "Summarise these study notes in clear bullet points:\n\n{text}")
+    | model | parser).with_retry(stop_after_attempt=8)
+import time
+map_step = (RunnableLambda(lambda x: time.sleep(8) or x) | ChatPromptTemplate.from_template(
+    "Summarise the key points of this section briefly:\n\n{text}")
+    | model | parser).with_retry(stop_after_attempt=8)
+
+
+def stuff(docs):
+    return summary_step.invoke({"text": "\n\n".join(d.page_content for d in docs)})
+
+
+def map_reduce(docs):
+    splitter = RecursiveCharacterTextSplitter(chunk_size=4000, chunk_overlap=200)
+    config = {"max_concurrency": 1}
+    chunks = splitter.split_documents(docs)
+    parts = map_step.batch([{"text": c.page_content} for c in chunks], config=config)
+    while len(parts) > 1 and sum(map(len, parts)) > 12000:
+        groups = ["\n\n".join(parts[i:i + 4]) for i in range(0, len(parts), 4)]
+        parts = map_step.batch([{"text": g} for g in groups], config=config)
+    return summary_step.invoke({"text": "\n\n".join(parts)})
+
+
+stuff_chain = RunnableLambda(stuff)
+summarise_chain = RunnableLambda(map_reduce)
+

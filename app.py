@@ -68,3 +68,22 @@ if prompt := st.chat_input("Ask StudyBuddy"):
         ]
     except Exception as e:
         st.error(f"Chat failed: {e}")
+
+
+# Day 8: summarise notes
+from studybuddy.chains import summarise_chain
+from studybuddy.loaders import load_all
+
+with st.sidebar:
+    summarise_clicked = st.button("Summarise my notes")
+
+if summarise_clicked:
+    try:
+        with st.spinner("Summarising... this can take a few minutes"):
+            st.session_state.summary = summarise_chain.invoke(load_all("data"))
+    except Exception as e:
+        st.error(f"Could not summarise: {e}")
+
+if st.session_state.get("summary"):
+    st.subheader("Summary of my notes")
+    st.markdown(st.session_state.summary)
