@@ -1,4 +1,6 @@
 ﻿"""Knowledge base helpers for StudyBuddy."""
+from langchain_chroma import Chroma
+from studybuddy.loaders import load_all
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
@@ -25,4 +27,24 @@ def get_embeddings():
     return HuggingFaceEmbeddings(
         model_name=EMBED_MODEL,
         encode_kwargs={"normalize_embeddings": True},
+    )
+
+def build_index(data_dir="data"):
+    """Open the Chroma store and index the documents only if it is empty."""
+    store = Chroma(
+        collection_name="studybuddy",
+        embedding_function=get_embeddings(),
+        persist_directory="./chroma_db",
+    )
+    if not store.get(limit=1)["ids"]:
+        chunks = split_docs(load_all(data_dir))
+        store.add_documents(chunks)
+        print(f"Indexed {len(chunks)} chunks")
+    return store
+
+
+def get_retriever(k=4, search_type="similarity"):
+    """search_type is 'similarity' or 'mmr'."""
+    return build_index().as_retriever(
+        search_type=search_type, search_kwargs={"k": k}
     )
