@@ -12,6 +12,30 @@ st.session_state.setdefault("messages", [])   # everything shown on screen
 st.session_state.setdefault("study", None)
 st.session_state.setdefault("cards", [])
 
+mode = st.sidebar.radio("Mode", ["Study tools", "Ask my notes"])
+
+if mode == "Ask my notes":
+    from studybuddy.rag import rag_chain, source_label
+
+    st.subheader("Ask my notes")
+    if question := st.chat_input("Ask a question about your notes"):
+        st.session_state.notes = None
+        try:
+            with st.spinner("Searching your notes..."):
+                st.session_state.notes = rag_chain.invoke(question)
+        except Exception as e:
+            st.error(f"Could not answer: {e}")
+
+    if result := st.session_state.get("notes"):
+        st.chat_message("user").markdown(result["question"])
+        st.chat_message("assistant").markdown(result["answer"])
+        if not result["answer"].startswith("I don't know"):
+            with st.expander("Sources"):
+                for doc in result["docs"]:
+                    st.markdown(f"**{source_label(doc)}**")
+                    st.text(doc.page_content)
+    st.stop()
+
 with st.sidebar:
     st.header("Study tools")
     topic = st.text_input("Topic", placeholder="e.g. SQL joins").strip()
