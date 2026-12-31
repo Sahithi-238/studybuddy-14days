@@ -4,6 +4,18 @@ from studybuddy.chains import make_flashcards, study_chain
 from studybuddy.chat import chat
 
 st.set_page_config(page_title="StudyBuddy", page_icon="📚")
+
+st.markdown("""<style>
+.block-container {max-width: 760px; padding-top: 3rem;}
+h1 {text-align: center; font-weight: 500;}
+[data-testid="stChatMessage"] {border-radius: 18px; padding: 1rem;}
+[data-testid="stChatInput"] > div {border-radius: 24px; background: white;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.08);}
+.stButton button {border-radius: 12px; width: 100%;}
+[data-testid="stExpander"], [data-testid="stAlert"] > div {border-radius: 14px;}
+.stAppDeployButton {display: none;}
+</style>""", unsafe_allow_html=True)
+
 st.title("📚 StudyBuddy")
 
 # Streamlit reruns the script on every click, so keep data in session_state
@@ -12,7 +24,12 @@ st.session_state.setdefault("messages", [])   # everything shown on screen
 st.session_state.setdefault("study", None)
 st.session_state.setdefault("cards", [])
 
-mode = st.sidebar.radio("Mode", ["Study tools", "Ask my notes"])
+st.sidebar.title("\U0001F4DA StudyBuddy")
+st.sidebar.caption("Your notes, explained with sources.")
+st.sidebar.divider()
+icons = {"Study tools": "\U0001F6E0\uFE0F", "Ask my notes": "\U0001F50D"}
+mode = st.sidebar.radio("Choose a mode", list(icons), format_func=lambda m: f"{icons[m]}  {m}")
+st.sidebar.divider()
 
 if mode == "Ask my notes":
     from studybuddy.rag import rag_chain, source_label
@@ -28,12 +45,20 @@ if mode == "Ask my notes":
 
     if result := st.session_state.get("notes"):
         st.chat_message("user").markdown(result["question"])
-        st.chat_message("assistant").markdown(result["answer"])
-        if not result["answer"].startswith("I don't know"):
-            with st.expander("Sources"):
-                for doc in result["docs"]:
-                    st.markdown(f"**{source_label(doc)}**")
-                    st.text(doc.page_content)
+        with st.chat_message("assistant"):
+            answer = result["answer"].split("Sources:")[0].strip()
+            st.markdown(answer)
+            if not answer.startswith("I don't know"):
+                labels = list(dict.fromkeys(source_label(d) for d in result["docs"]))
+                cited = [l for l in labels if l in result["answer"]] or labels
+                for label in cited:
+                    name, page = label.rsplit(" p.", 1)
+                    st.info(f"\U0001F4C4 **Page {page}**  \u00b7  {name}")
+                with st.expander("See the text from my notes"):
+                    for doc in result["docs"]:
+                        if source_label(doc) in cited:
+                            st.caption(source_label(doc))
+                            st.text(doc.page_content)
     st.stop()
 
 with st.sidebar:
